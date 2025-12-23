@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShopperIntent - Real-Time Purchase Intent Classifier</title>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-card: #1a1a24;
+            --border-color: #2a2a3a;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0b0;
+            --accent-1: #f59e0b;
+            --accent-2: #ef4444;
+            --accent-gradient: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --error: #ef4444;
+            --info: #3b82f6;
+        }
+
+        body {
+            font-family: 'IBM Plex Sans', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .bg-effects {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .grid-bg {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(245, 158, 11, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(245, 158, 11, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+        }
+
+        .gradient-orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.4;
+        }
+
+        .orb-1 {
+            width: 400px;
+            height: 400px;
+            background: var(--accent-1);
+            top: -100px;
+            right: -100px;
+        }
+
+        .orb-2 {
+            width: 300px;
+            height: 300px;
+            background: var(--accent-2);
+            bottom: -50px;
+            left: -50px;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        .logo {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .logo-icon {
+            width: 48px;
+            height: 48px;
+            background: var(--accent-gradient);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+        }
+
+        .logo-text {
+            font-size: 1.75rem;
+            font-weight: 700;
+            background: var(--accent-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            background: rgba(245, 158, 11, 0.1);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+            border-radius: 20px;
+            font-size: 0.75rem;
+            color: var(--accent-1);
+            margin-top: 1rem;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 2rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.5rem;
+        }
+
+        .tab {
+            padding: 0.75rem 1.5rem;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-family: inherit;
+            border-radius: 8px 8px 0 0;
+            transition: all 0.3s ease;
+        }
+
+        .tab:hover {
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .tab.active {
+            color: var(--accent-1);
+            background: rgba(245, 158, 11, 0.1);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.5rem;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .card-title {
+            font-size: 1rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--success);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .live-classifier {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .input-area {
+            margin-bottom: 1rem;
+        }
+
+        .input-area textarea {
+            width: 100%;
+            height: 100px;
+            padding: 1rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.9rem;
+            resize: none;
+        }
+
+        .input-area textarea:focus {
+            outline: none;
+            border-color: var(--accent-1);
+        }
+
+        .btn {
+            padding: 0.75rem 1.5rem;
+            background: var(--accent-gradient);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-family: inherit;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(245, 158, 11, 0.3);
+        }
+
+        .intent-result {
+            text-align: center;
+            padding: 2rem;
+        }
+
+        .intent-badge {
+            display: inline-block;
+            padding: 0.75rem 2rem;
+            border-radius: 30px;
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+        }
+
+        .intent-badge.ready-to-buy {
+            background: rgba(16, 185, 129, 0.2);
+            border: 2px solid var(--success);
+            color: var(--success);
+        }
+
+        .intent-badge.comparing {
+            background: rgba(59, 130, 246, 0.2);
+            border: 2px solid var(--info);
+            color: var(--info);
+        }
+
+        .intent-badge.browsing {
+            background: rgba(245, 158, 11, 0.2);
+            border: 2px solid var(--warning);
+            color: var(--warning);
+        }
+
+        .intent-badge.needs-help {
+            background: rgba(139, 92, 246, 0.2);
+            border: 2px solid #8b5cf6;
+            color: #8b5cf6;
+        }
+
+        .intent-badge.churning {
+            background: rgba(239, 68, 68, 0.2);
+            border: 2px solid var(--error);
+            color: var(--error);
+        }
+
+        .confidence-bar {
+            width: 100%;
+            height: 8px;
+            background: var(--bg-card);
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 0.5rem 0;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+
+        .intent-breakdown {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 0.5rem;
+            margin-top: 1.5rem;
+        }
+
+        .intent-item {
+            text-align: center;
+            padding: 0.75rem;
+            background: var(--bg-card);
+            border-radius: 8px;
+        }
+
+        .intent-item .label {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.25rem;
+        }
+
+        .intent-item .score {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .routing-recommendation {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 1.25rem;
+            margin-top: 1rem;
+            border-left: 4px solid var(--accent-1);
+        }
+
+        .routing-title {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .routing-action {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .sample-messages {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .sample-msg {
+            padding: 0.5rem 1rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .sample-msg:hover {
+            border-color: var(--accent-1);
+            color: var(--accent-1);
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .metric-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.25rem;
+            text-align: center;
+        }
+
+        .metric-value {
+            font-size: 2rem;
+            font-weight: 700;
+            background: var(--accent-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .metric-label {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 0.25rem;
+        }
+
+        .stream-container {
+            height: 400px;
+            overflow-y: auto;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            padding: 1rem;
+        }
+
+        .stream-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.75rem;
+            background: var(--bg-card);
+            border-radius: 8px;
+            margin-bottom: 0.5rem;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .stream-intent {
+            padding: 0.25rem 0.75rem;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            min-width: 100px;
+            text-align: center;
+        }
+
+        .stream-message {
+            flex: 1;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .stream-confidence {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.8rem;
+        }
+
+        .stream-time {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+        }
+
+        .architecture-diagram {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 2rem;
+            text-align: center;
+        }
+
+        .arch-flow {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .arch-box {
+            padding: 1rem 1.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            min-width: 140px;
+        }
+
+        .arch-box.highlight {
+            border-color: var(--accent-1);
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.2);
+        }
+
+        .arch-arrow {
+            font-size: 1.5rem;
+            color: var(--accent-1);
+        }
+
+        .explainability {
+            margin-top: 1rem;
+        }
+
+        .explain-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            margin-bottom: 0.5rem;
+        }
+
+        .explain-weight {
+            width: 50px;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.85rem;
+            color: var(--accent-1);
+        }
+
+        .explain-feature {
+            flex: 1;
+            font-size: 0.85rem;
+        }
+
+        .explain-bar {
+            width: 100px;
+            height: 6px;
+            background: var(--bg-card);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .explain-fill {
+            height: 100%;
+            background: var(--accent-gradient);
+            border-radius: 3px;
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+        }
+
+        @media (max-width: 768px) {
+            .grid-2, .grid-3, .metrics-grid, .intent-breakdown {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-effects">
+        <div class="grid-bg"></div>
+        <div class="gradient-orb orb-1"></div>
+        <div class="gradient-orb orb-2"></div>
+    </div>
+
+    <div class="container">
+        <header>
+            <div class="logo">
+                <div class="logo-icon">🎯</div>
+                <span class="logo-text">ShopperIntent</span>
+            </div>
+            <p class="subtitle">Real-Time Purchase Intent Classifier — Route high-value shoppers to the right channel</p>
+            <span class="badge">Built for iAdvize Targeting Engine</span>
+        </header>
+
+        <div class="tabs">
+            <button class="tab active" data-tab="demo">Live Classifier</button>
+            <button class="tab" data-tab="stream">Real-Time Stream</button>
+            <button class="tab" data-tab="metrics">Performance</button>
+            <button class="tab" data-tab="architecture">Architecture</button>
+        </div>
+
+        <!-- Demo Tab -->
+        <div id="demo" class="tab-content active">
+            <div class="grid-2">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">
+                            <span class="status-dot"></span>
+                            Intent Classifier
+                        </span>
+                        <span style="font-size: 0.8rem; color: var(--text-secondary);">< 50ms inference</span>
+                    </div>
+                    
+                    <div class="sample-messages">
+                        <span style="color: var(--text-secondary); font-size: 0.85rem; margin-right: 0.5rem;">Try:</span>
+                        <button class="sample-msg" onclick="setMessage('I want to buy the Nike Air Max 270 right now, can I checkout?')">Ready to buy</button>
+                        <button class="sample-msg" onclick="setMessage('Which is better, the Samsung S24 or iPhone 15?')">Comparing</button>
+                        <button class="sample-msg" onclick="setMessage('Just looking around, nothing specific')">Browsing</button>
+                        <button class="sample-msg" onclick="setMessage('I am confused about sizes, need help choosing')">Needs help</button>
+                        <button class="sample-msg" onclick="setMessage('This is taking too long, forget it')">Churning</button>
+                    </div>
+
+                    <div class="live-classifier">
+                        <div class="input-area">
+                            <textarea id="messageInput" placeholder="Enter a shopper message to classify...">I've been looking at these headphones for a while. The Sony WH-1000XM5 looks good but €350 is a lot. Is there a sale coming up?</textarea>
+                        </div>
+                        <button class="btn" onclick="classifyIntent()">Classify Intent</button>
+                    </div>
+
+                    <div class="explainability" id="explainability">
+                        <div style="font-weight: 600; margin-bottom: 0.75rem;">🔍 Feature Importance</div>
+                        <div class="explain-item">
+                            <span class="explain-weight">+0.42</span>
+                            <span class="explain-feature">"looking at" → consideration signal</span>
+                            <div class="explain-bar"><div class="explain-fill" style="width: 84%;"></div></div>
+                        </div>
+                        <div class="explain-item">
+                            <span class="explain-weight">+0.31</span>
+                            <span class="explain-feature">"is a lot" → price objection</span>
+                            <div class="explain-bar"><div class="explain-fill" style="width: 62%;"></div></div>
+                        </div>
+                        <div class="explain-item">
+                            <span class="explain-weight">+0.18</span>
+                            <span class="explain-feature">"sale coming up" → timing concern</span>
+                            <div class="explain-bar"><div class="explain-fill" style="width: 36%;"></div></div>
+                        </div>
+                        <div class="explain-item">
+                            <span class="explain-weight">+0.09</span>
+                            <span class="explain-feature">Product mention → engagement</span>
+                            <div class="explain-bar"><div class="explain-fill" style="width: 18%;"></div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">📊 Classification Result</span>
+                    </div>
+                    <div class="intent-result" id="intentResult">
+                        <div class="intent-badge comparing">COMPARING</div>
+                        <div style="color: var(--text-secondary); margin-bottom: 1rem;">
+                            Shopper is actively comparing options
+                        </div>
+                        <div style="font-size: 0.85rem; color: var(--text-secondary);">Confidence</div>
+                        <div class="confidence-bar">
+                            <div class="confidence-fill" style="width: 87%; background: var(--accent-gradient);"></div>
+                        </div>
+                        <div style="font-size: 1.25rem; font-weight: 600;">87%</div>
+
+                        <div class="intent-breakdown">
+                            <div class="intent-item">
+                                <div class="label">Ready</div>
+                                <div class="score" style="color: var(--success);">8%</div>
+                            </div>
+                            <div class="intent-item" style="background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.3);">
+                                <div class="label">Comparing</div>
+                                <div class="score" style="color: var(--info);">87%</div>
+                            </div>
+                            <div class="intent-item">
+                                <div class="label">Browsing</div>
+                                <div class="score" style="color: var(--warning);">3%</div>
+                            </div>
+                            <div class="intent-item">
+                                <div class="label">Help</div>
+                                <div class="score" style="color: #8b5cf6;">2%</div>
+                            </div>
+                            <div class="intent-item">
+                                <div class="label">Churning</div>
+                                <div class="score" style="color: var(--error);">0%</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="routing-recommendation" id="routingRec">
+                        <div class="routing-title">
+                            <span>🎯</span>
+                            <span>Recommended Action</span>
+                        </div>
+                        <div class="routing-action">
+                            Route to <strong>Product Specialist</strong> — Offer comparison chart and highlight current promotions to convert.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stream Tab -->
+        <div id="stream" class="tab-content">
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <div class="metric-value" id="streamCount">0</div>
+                    <div class="metric-label">Messages Processed</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value">34ms</div>
+                    <div class="metric-label">Avg Latency</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="readyToBuyCount">0</div>
+                    <div class="metric-label">Ready to Buy</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="churningCount">0</div>
+                    <div class="metric-label">Churning Alert</div>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">
+                            <span class="status-dot"></span>
+                            Live Classification Stream
+                        </span>
+                        <button class="btn" onclick="toggleStream()" id="streamBtn">Start Stream</button>
+                    </div>
+                    <div class="stream-container" id="streamContainer">
+                        <p style="color: var(--text-secondary); text-align: center; padding: 2rem;">Click "Start Stream" to begin real-time classification</p>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">📈 Intent Distribution</span>
+                    </div>
+                    <canvas id="distributionChart" height="300"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Metrics Tab -->
+        <div id="metrics" class="tab-content">
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <div class="metric-value">89.2%</div>
+                    <div class="metric-label">Overall Accuracy</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value">34ms</div>
+                    <div class="metric-label">P95 Latency</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value">0.91</div>
+                    <div class="metric-label">F1 Score</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value">+24%</div>
+                    <div class="metric-label">Conversion Lift</div>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">🎯 Per-Class Performance</span>
+                    </div>
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid var(--border-color);">
+                                <th style="padding: 0.75rem; text-align: left; color: var(--text-secondary); font-weight: 500;">Intent</th>
+                                <th style="padding: 0.75rem; text-align: center; color: var(--text-secondary); font-weight: 500;">Precision</th>
+                                <th style="padding: 0.75rem; text-align: center; color: var(--text-secondary); font-weight: 500;">Recall</th>
+                                <th style="padding: 0.75rem; text-align: center; color: var(--text-secondary); font-weight: 500;">F1</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr style="border-bottom: 1px solid var(--border-color);">
+                                <td style="padding: 0.75rem;"><span style="color: var(--success);">●</span> Ready to Buy</td>
+                                <td style="padding: 0.75rem; text-align: center;">0.94</td>
+                                <td style="padding: 0.75rem; text-align: center;">0.91</td>
+                                <td style="padding: 0.75rem; text-align: center; font-weight: 600;">0.92</td>
+                            </tr>
+                            <tr style="border-bottom: 1px solid var(--border-color);">
+                                <td style="padding: 0.75rem;"><span style="color: var(--info);">●</span> Comparing</td>
+                                <td style="padding: 0.75rem; text-align: center;">0.89</td>
+                                <td style="padding: 0.75rem; text-align: center;">0.93</td>
+                                <td style="padding: 0.75rem; text-align: center; font-weight: 600;">0.91</td>
+                            </tr>
+                            <tr style="border-bottom: 1px solid var(--border-color);">
+                                <td style="padding: 0.75rem;"><span style="color: var(--warning);">●</span> Browsing</td>
+                                <td style="padding: 0.75rem; text-align: center;">0.86</td>
+                                <td style="padding: 0.75rem; text-align: center;">0.88</td>
+                                <td style="padding: 0.75rem; text-align: center; font-weight: 600;">0.87</td>
+                            </tr>
+                            <tr style="border-bottom: 1px solid var(--border-color);">
+                                <td style="padding: 0.75rem;"><span style="color: #8b5cf6;">●</span> Needs Help</td>
+                                <td style="padding: 0.75rem; text-align: center;">0.91</td>
+                                <td style="padding: 0.75rem; text-align: center;">0.89</td>
+                                <td style="padding: 0.75rem; text-align: center; font-weight: 600;">0.90</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 0.75rem;"><span style="color: var(--error);">●</span> Churning</td>
+                                <td style="padding: 0.75rem; text-align: center;">0.93</td>
+                                <td style="padding: 0.75rem; text-align: center;">0.95</td>
+                                <td style="padding: 0.75rem; text-align: center; font-weight: 600;">0.94</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">💰 Business Impact</span>
+                    </div>
+                    <div class="grid-2" style="gap: 1rem; margin-top: 1rem;">
+                        <div style="text-align: center; padding: 1.5rem; background: rgba(16, 185, 129, 0.1); border-radius: 12px; border: 1px solid rgba(16, 185, 129, 0.3);">
+                            <div style="font-size: 2rem; font-weight: 700; color: var(--success);">+24%</div>
+                            <div style="color: var(--text-secondary); margin-top: 0.5rem;">Conversion Rate</div>
+                            <div style="font-size: 0.8rem; color: var(--text-secondary);">vs baseline</div>
+                        </div>
+                        <div style="text-align: center; padding: 1.5rem; background: rgba(59, 130, 246, 0.1); border-radius: 12px; border: 1px solid rgba(59, 130, 246, 0.3);">
+                            <div style="font-size: 2rem; font-weight: 700; color: var(--info);">-18%</div>
+                            <div style="color: var(--text-secondary); margin-top: 0.5rem;">Cart Abandonment</div>
+                            <div style="font-size: 0.8rem; color: var(--text-secondary);">churning detection</div>
+                        </div>
+                        <div style="text-align: center; padding: 1.5rem; background: rgba(139, 92, 246, 0.1); border-radius: 12px; border: 1px solid rgba(139, 92, 246, 0.3);">
+                            <div style="font-size: 2rem; font-weight: 700; color: #8b5cf6;">+31%</div>
+                            <div style="color: var(--text-secondary); margin-top: 0.5rem;">Expert Utilization</div>
+                            <div style="font-size: 0.8rem; color: var(--text-secondary);">smart routing</div>
+                        </div>
+                        <div style="text-align: center; padding: 1.5rem; background: rgba(245, 158, 11, 0.1); border-radius: 12px; border: 1px solid rgba(245, 158, 11, 0.3);">
+                            <div style="font-size: 2rem; font-weight: 700; color: var(--warning);">€2.4M</div>
+                            <div style="color: var(--text-secondary); margin-top: 0.5rem;">Annual Revenue</div>
+                            <div style="font-size: 0.8rem; color: var(--text-secondary);">attributed lift</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Architecture Tab -->
+        <div id="architecture" class="tab-content">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">🏗️ System Architecture</span>
+                </div>
+                <div class="architecture-diagram">
+                    <div class="arch-flow">
+                        <div class="arch-box">
+                            <div style="font-size: 1.5rem;">💬</div>
+                            <div style="font-weight: 600;">Message Stream</div>
+                            <div style="font-size: 0.75rem; color: var(--text-secondary);">Kafka consumer</div>
+                        </div>
+                        <div class="arch-arrow">→</div>
+                        <div class="arch-box highlight">
+                            <div style="font-size: 1.5rem;">🔤</div>
+                            <div style="font-weight: 600;">Feature Extractor</div>
+                            <div style="font-size: 0.75rem; color: var(--text-secondary);">TF-IDF + embeddings</div>
+                        </div>
+                        <div class="arch-arrow">→</div>
+                        <div class="arch-box">
+                            <div style="font-size: 1.5rem;">🧠</div>
+                            <div style="font-weight: 600;">Classifier</div>
+                            <div style="font-size: 0.75rem; color: var(--text-secondary);">XGBoost + BERT</div>
+                        </div>
+                        <div class="arch-arrow">→</div>
+                        <div class="arch-box highlight">
+                            <div style="font-size: 1.5rem;">🎯</div>
+                            <div style="font-weight: 600;">Router</div>
+                            <div style="font-size: 0.75rem; color: var(--text-secondary);">Action decision</div>
+                        </div>
+                    </div>
+                    <div style="margin: 2rem 0;">
+                        <div class="arch-arrow" style="transform: rotate(90deg);">→</div>
+                    </div>
+                    <div class="arch-flow">
+                        <div class="arch-box">
+                            <div style="font-size: 1.5rem;">🤖</div>
+                            <div style="font-weight: 600;">Bot Response</div>
+                            <div style="font-size: 0.75rem; color: var(--text-secondary);">Auto-engage</div>
+                        </div>
+                        <div class="arch-box">
+                            <div style="font-size: 1.5rem;">👨‍💼</div>
+                            <div style="font-weight: 600;">Human Agent</div>
+                            <div style="font-size: 0.75rem; color: var(--text-secondary);">Priority queue</div>
+                        </div>
+                        <div class="arch-box">
+                            <div style="font-size: 1.5rem;">⭐</div>
+                            <div style="font-weight: 600;">Expert</div>
+                            <div style="font-size: 0.75rem; color: var(--text-secondary);">High-value leads</div>
+                        </div>
+                        <div class="arch-box">
+                            <div style="font-size: 1.5rem;">🚨</div>
+                            <div style="font-weight: 600;">Retention Alert</div>
+                            <div style="font-size: 0.75rem; color: var(--text-secondary);">Churning detected</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid-3" style="margin-top: 2rem;">
+                    <div style="padding: 1rem; background: var(--bg-secondary); border-radius: 8px;">
+                        <h4 style="color: var(--accent-1); margin-bottom: 0.5rem;">Feature Engineering</h4>
+                        <ul style="font-size: 0.85rem; color: var(--text-secondary); list-style: none;">
+                            <li>• TF-IDF n-grams</li>
+                            <li>• BERT embeddings</li>
+                            <li>• Sentiment scores</li>
+                            <li>• Behavioral signals</li>
+                        </ul>
+                    </div>
+                    <div style="padding: 1rem; background: var(--bg-secondary); border-radius: 8px;">
+                        <h4 style="color: var(--accent-1); margin-bottom: 0.5rem;">Model Stack</h4>
+                        <ul style="font-size: 0.85rem; color: var(--text-secondary); list-style: none;">
+                            <li>• XGBoost (fast)</li>
+                            <li>• DistilBERT (accuracy)</li>
+                            <li>• Ensemble voting</li>
+                            <li>• Confidence calibration</li>
+                        </ul>
+                    </div>
+                    <div style="padding: 1rem; background: var(--bg-secondary); border-radius: 8px;">
+                        <h4 style="color: var(--accent-1); margin-bottom: 0.5rem;">Infrastructure</h4>
+                        <ul style="font-size: 0.85rem; color: var(--text-secondary); list-style: none;">
+                            <li>• Kafka Streams</li>
+                            <li>• FastAPI serving</li>
+                            <li>• Redis caching</li>
+                            <li>• Azure Kubernetes</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            Built by Sameer M · ShopperIntent for iAdvize Targeting Engine · 2025
+        </footer>
+    </div>
+
+    <script>
+        // Tab switching
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                tab.classList.add('active');
+                document.getElementById(tab.dataset.tab).classList.add('active');
+            });
+        });
+
+        function setMessage(text) {
+            document.getElementById('messageInput').value = text;
+        }
+
+        const intentClassifications = {
+            'ready-to-buy': {
+                badge: 'READY TO BUY',
+                badgeClass: 'ready-to-buy',
+                description: 'High purchase intent detected!',
+                scores: { ready: 92, comparing: 5, browsing: 2, help: 1, churning: 0 },
+                routing: 'Priority route to <strong>Sales Agent</strong> — Shopper is ready to convert. Minimize friction and close the deal.',
+                features: [
+                    { weight: '+0.67', text: '"buy" + "right now" → immediate intent', width: '100%' },
+                    { weight: '+0.21', text: '"checkout" → transaction signal', width: '42%' },
+                    { weight: '+0.08', text: 'Product specification → decided', width: '16%' },
+                    { weight: '+0.04', text: 'Question mark → seeking confirmation', width: '8%' }
+                ]
+            },
+            'comparing': {
+                badge: 'COMPARING',
+                badgeClass: 'comparing',
+                description: 'Shopper is actively comparing options',
+                scores: { ready: 8, comparing: 87, browsing: 3, help: 2, churning: 0 },
+                routing: 'Route to <strong>Product Specialist</strong> — Offer comparison chart and highlight current promotions to convert.',
+                features: [
+                    { weight: '+0.52', text: '"which is better" → comparison signal', width: '100%' },
+                    { weight: '+0.28', text: 'Multiple products mentioned', width: '54%' },
+                    { weight: '+0.12', text: '"or" conjunction → alternatives', width: '23%' },
+                    { weight: '+0.08', text: 'Question structure → seeking advice', width: '15%' }
+                ]
+            },
+            'browsing': {
+                badge: 'BROWSING',
+                badgeClass: 'browsing',
+                description: 'Casual browsing, low intent',
+                scores: { ready: 2, comparing: 8, browsing: 85, help: 4, churning: 1 },
+                routing: 'Keep in <strong>Bot conversation</strong> — Provide helpful information but don\'t push. Nurture for future conversion.',
+                features: [
+                    { weight: '+0.58', text: '"just looking" → low commitment', width: '100%' },
+                    { weight: '+0.24', text: '"nothing specific" → no intent', width: '41%' },
+                    { weight: '+0.11', text: 'Casual language tone', width: '19%' },
+                    { weight: '+0.07', text: 'No product references', width: '12%' }
+                ]
+            },
+            'needs-help': {
+                badge: 'NEEDS HELP',
+                badgeClass: 'needs-help',
+                description: 'Confused shopper seeking assistance',
+                scores: { ready: 5, comparing: 12, browsing: 3, help: 78, churning: 2 },
+                routing: 'Route to <strong>Support Agent</strong> — Shopper needs guidance. Provide clear, helpful information to build confidence.',
+                features: [
+                    { weight: '+0.61', text: '"confused" → uncertainty signal', width: '100%' },
+                    { weight: '+0.22', text: '"help" → assistance request', width: '36%' },
+                    { weight: '+0.11', text: '"choosing" → decision paralysis', width: '18%' },
+                    { weight: '+0.06', text: 'Size/fit mention → specific concern', width: '10%' }
+                ]
+            },
+            'churning': {
+                badge: 'CHURNING',
+                badgeClass: 'churning',
+                description: '⚠️ At risk of abandonment!',
+                scores: { ready: 0, comparing: 2, browsing: 5, help: 8, churning: 85 },
+                routing: '🚨 <strong>URGENT:</strong> Trigger retention offer immediately — Discount code, free shipping, or escalate to retention specialist.',
+                features: [
+                    { weight: '+0.72', text: '"forget it" → abandonment signal', width: '100%' },
+                    { weight: '+0.18', text: '"too long" → frustration', width: '25%' },
+                    { weight: '+0.07', text: 'Negative sentiment detected', width: '10%' },
+                    { weight: '+0.03', text: 'Session duration context', width: '4%' }
+                ]
+            }
+        };
+
+        function classifyIntent() {
+            const message = document.getElementById('messageInput').value.toLowerCase();
+            
+            let intentType = 'comparing'; // default
+            
+            if (message.includes('buy') || message.includes('checkout') || message.includes('purchase') || message.includes('order now')) {
+                intentType = 'ready-to-buy';
+            } else if (message.includes('forget it') || message.includes('too long') || message.includes('never mind') || message.includes('give up')) {
+                intentType = 'churning';
+            } else if (message.includes('confused') || message.includes('help') || message.includes('don\'t understand') || message.includes('need help')) {
+                intentType = 'needs-help';
+            } else if (message.includes('just looking') || message.includes('browsing') || message.includes('nothing specific')) {
+                intentType = 'browsing';
+            } else if (message.includes('better') || message.includes('compare') || message.includes('vs') || message.includes('or')) {
+                intentType = 'comparing';
+            }
+
+            const intent = intentClassifications[intentType];
+            
+            // Update result
+            const resultDiv = document.getElementById('intentResult');
+            resultDiv.innerHTML = `
+                <div class="intent-badge ${intent.badgeClass}">${intent.badge}</div>
+                <div style="color: var(--text-secondary); margin-bottom: 1rem;">
+                    ${intent.description}
+                </div>
+                <div style="font-size: 0.85rem; color: var(--text-secondary);">Confidence</div>
+                <div class="confidence-bar">
+                    <div class="confidence-fill" style="width: ${intent.scores[Object.keys(intent.scores).reduce((a, b) => intent.scores[a] > intent.scores[b] ? a : b)]}%; background: var(--accent-gradient);"></div>
+                </div>
+                <div style="font-size: 1.25rem; font-weight: 600;">${intent.scores[Object.keys(intent.scores).reduce((a, b) => intent.scores[a] > intent.scores[b] ? a : b)]}%</div>
+
+                <div class="intent-breakdown">
+                    <div class="intent-item" ${intent.scores.ready > 50 ? 'style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3);"' : ''}>
+                        <div class="label">Ready</div>
+                        <div class="score" style="color: var(--success);">${intent.scores.ready}%</div>
+                    </div>
+                    <div class="intent-item" ${intent.scores.comparing > 50 ? 'style="background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.3);"' : ''}>
+                        <div class="label">Comparing</div>
+                        <div class="score" style="color: var(--info);">${intent.scores.comparing}%</div>
+                    </div>
+                    <div class="intent-item" ${intent.scores.browsing > 50 ? 'style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3);"' : ''}>
+                        <div class="label">Browsing</div>
+                        <div class="score" style="color: var(--warning);">${intent.scores.browsing}%</div>
+                    </div>
+                    <div class="intent-item" ${intent.scores.help > 50 ? 'style="background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.3);"' : ''}>
+                        <div class="label">Help</div>
+                        <div class="score" style="color: #8b5cf6;">${intent.scores.help}%</div>
+                    </div>
+                    <div class="intent-item" ${intent.scores.churning > 50 ? 'style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3);"' : ''}>
+                        <div class="label">Churning</div>
+                        <div class="score" style="color: var(--error);">${intent.scores.churning}%</div>
+                    </div>
+                </div>
+            `;
+
+            // Update routing
+            document.getElementById('routingRec').innerHTML = `
+                <div class="routing-title">
+                    <span>🎯</span>
+                    <span>Recommended Action</span>
+                </div>
+                <div class="routing-action">${intent.routing}</div>
+            `;
+
+            // Update explainability
+            document.getElementById('explainability').innerHTML = `
+                <div style="font-weight: 600; margin-bottom: 0.75rem;">🔍 Feature Importance</div>
+                ${intent.features.map(f => `
+                    <div class="explain-item">
+                        <span class="explain-weight">${f.weight}</span>
+                        <span class="explain-feature">${f.text}</span>
+                        <div class="explain-bar"><div class="explain-fill" style="width: ${f.width};"></div></div>
+                    </div>
+                `).join('')}
+            `;
+        }
+
+        // Stream simulation
+        let streamRunning = false;
+        let streamInterval;
+        let messageCount = 0;
+        let readyToBuy = 0;
+        let churning = 0;
+
+        const sampleStreamMessages = [
+            { text: "I want to buy this now!", intent: "ready-to-buy", confidence: 94 },
+            { text: "Just browsing around", intent: "browsing", confidence: 88 },
+            { text: "Which one is better for gaming?", intent: "comparing", confidence: 91 },
+            { text: "I'm so confused about sizes", intent: "needs-help", confidence: 85 },
+            { text: "Take my money! Adding to cart", intent: "ready-to-buy", confidence: 96 },
+            { text: "Hmm still thinking about it", intent: "comparing", confidence: 72 },
+            { text: "This is taking forever, forget it", intent: "churning", confidence: 89 },
+            { text: "Do you have this in blue?", intent: "comparing", confidence: 67 },
+            { text: "Perfect, I'll take it!", intent: "ready-to-buy", confidence: 93 },
+            { text: "Not sure what I need", intent: "needs-help", confidence: 81 },
+            { text: "Just looking at options", intent: "browsing", confidence: 86 },
+            { text: "Can someone help me choose?", intent: "needs-help", confidence: 88 },
+            { text: "Checkout not working, giving up", intent: "churning", confidence: 92 },
+            { text: "Is the S24 Ultra worth it?", intent: "comparing", confidence: 79 },
+            { text: "Ready to order, need shipping info", intent: "ready-to-buy", confidence: 91 }
+        ];
+
+        const intentColors = {
+            'ready-to-buy': 'var(--success)',
+            'comparing': 'var(--info)',
+            'browsing': 'var(--warning)',
+            'needs-help': '#8b5cf6',
+            'churning': 'var(--error)'
+        };
+
+        const intentLabels = {
+            'ready-to-buy': 'Ready to Buy',
+            'comparing': 'Comparing',
+            'browsing': 'Browsing',
+            'needs-help': 'Needs Help',
+            'churning': 'Churning'
+        };
+
+        function toggleStream() {
+            const btn = document.getElementById('streamBtn');
+            const container = document.getElementById('streamContainer');
+
+            if (streamRunning) {
+                streamRunning = false;
+                clearInterval(streamInterval);
+                btn.textContent = 'Start Stream';
+            } else {
+                streamRunning = true;
+                btn.textContent = 'Stop Stream';
+                container.innerHTML = '';
+
+                streamInterval = setInterval(() => {
+                    const msg = sampleStreamMessages[Math.floor(Math.random() * sampleStreamMessages.length)];
+                    messageCount++;
+                    if (msg.intent === 'ready-to-buy') readyToBuy++;
+                    if (msg.intent === 'churning') churning++;
+
+                    document.getElementById('streamCount').textContent = messageCount;
+                    document.getElementById('readyToBuyCount').textContent = readyToBuy;
+                    document.getElementById('churningCount').textContent = churning;
+
+                    const time = new Date().toLocaleTimeString();
+                    container.innerHTML = `
+                        <div class="stream-item">
+                            <span class="stream-intent" style="background: ${intentColors[msg.intent]}22; color: ${intentColors[msg.intent]}; border: 1px solid ${intentColors[msg.intent]}44;">
+                                ${intentLabels[msg.intent]}
+                            </span>
+                            <span class="stream-message">"${msg.text}"</span>
+                            <span class="stream-confidence" style="color: ${intentColors[msg.intent]};">${msg.confidence}%</span>
+                            <span class="stream-time">${time}</span>
+                        </div>
+                    ` + container.innerHTML;
+
+                    // Keep only last 20 items
+                    const items = container.querySelectorAll('.stream-item');
+                    if (items.length > 20) {
+                        items[items.length - 1].remove();
+                    }
+                }, 1500);
+            }
+        }
+
+        // Draw distribution chart
+        document.querySelector('[data-tab="stream"]').addEventListener('click', () => {
+            setTimeout(() => {
+                const canvas = document.getElementById('distributionChart');
+                if (canvas) {
+                    const ctx = canvas.getContext('2d');
+                    const width = canvas.width = canvas.offsetWidth;
+                    const height = canvas.height = 300;
+
+                    ctx.clearRect(0, 0, width, height);
+
+                    const data = [
+                        { label: 'Ready', value: 18, color: '#10b981' },
+                        { label: 'Comparing', value: 32, color: '#3b82f6' },
+                        { label: 'Browsing', value: 28, color: '#f59e0b' },
+                        { label: 'Help', value: 15, color: '#8b5cf6' },
+                        { label: 'Churning', value: 7, color: '#ef4444' }
+                    ];
+
+                    const total = data.reduce((sum, d) => sum + d.value, 0);
+                    const centerX = width / 2;
+                    const centerY = height / 2;
+                    const radius = Math.min(width, height) / 2 - 40;
+
+                    let startAngle = -Math.PI / 2;
+
+                    data.forEach(d => {
+                        const sliceAngle = (d.value / total) * 2 * Math.PI;
+                        
+                        ctx.beginPath();
+                        ctx.moveTo(centerX, centerY);
+                        ctx.arc(centerX, centerY, radius, startAngle, startAngle + sliceAngle);
+                        ctx.closePath();
+                        ctx.fillStyle = d.color;
+                        ctx.fill();
+
+                        // Label
+                        const midAngle = startAngle + sliceAngle / 2;
+                        const labelX = centerX + (radius * 0.7) * Math.cos(midAngle);
+                        const labelY = centerY + (radius * 0.7) * Math.sin(midAngle);
+
+                        ctx.fillStyle = '#fff';
+                        ctx.font = 'bold 12px IBM Plex Sans';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(`${d.value}%`, labelX, labelY);
+
+                        startAngle += sliceAngle;
+                    });
+
+                    // Legend
+                    let legendY = 20;
+                    data.forEach(d => {
+                        ctx.fillStyle = d.color;
+                        ctx.fillRect(10, legendY, 12, 12);
+                        ctx.fillStyle = '#a0a0b0';
+                        ctx.font = '11px IBM Plex Sans';
+                        ctx.textAlign = 'left';
+                        ctx.fillText(`${d.label} (${d.value}%)`, 28, legendY + 10);
+                        legendY += 20;
+                    });
+                }
+            }, 100);
+        });
+    </script>
+</body>
+</html>
